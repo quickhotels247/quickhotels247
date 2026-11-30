@@ -62,6 +62,11 @@ export class TripjackClient {
     let httpStatus: number | undefined;
     // TripJack's own error codes and message, kept in the call log (short).
     let errorMeta: { errors: { type?: string; code?: string; message?: string }[] } | undefined;
+    // UAT certification only: the full request and response, for the logs
+    // TripJack asks for (scripts/tripjack-uat-export.mjs). Never in production.
+    const trace: { request: Record<string, unknown>; response?: unknown } | undefined = this.config.uatLog
+      ? { request: { method: endpoint.method, url, ...(endpoint.method === "POST" ? { body: options.body ?? {} } : {}) } }
+      : undefined;
     const send = () =>
       fetch(url, {
         method: endpoint.method,
@@ -86,6 +91,7 @@ export class TripjackClient {
       }
       httpStatus = response.status;
       const text = await response.text();
+      if (trace) trace.response = text;
       let data: T;
       try {
         data = JSON.parse(text) as T;
@@ -120,7 +126,7 @@ export class TripjackClient {
             : codeForStatus(status >= 400 ? status : response.status);
         throw new SupplierError(code, `TripJack ${operation} failed (${detail})`, SUPPLIER, correlationId, status);
       }
-      this.log(operation, path, correlationId, started, true, httpStatus);
+      this.log(operation, path, correlationId, started, true, httpStatus, undefined, undefined, trace);
       return data;
     } catch (caught) {
       const error =
@@ -132,7 +138,7 @@ export class TripjackClient {
               SUPPLIER,
               correlationId,
             );
-      this.log(operation, path, correlationId, started, false, httpStatus, error.code, errorMeta);
+      this.log(operation, path, correlationId, started, false, httpStatus, error.code, errorMeta, trace);
       throw error;
     } finally {
       this.release();
@@ -165,7 +171,16 @@ export class TripjackClient {
     httpStatus?: number,
     errorCode?: string,
     errorMeta?: { errors: { type?: string; code?: string; message?: string }[] },
+    trace?: { request: Record<string, unknown>; response?: unknown },
   ) {
+    let response: unknown = trace?.response;
+    if (typeof response === "string") {
+      try {
+        response = JSON.parse(response);
+      } catch {
+        // kept as text
+      }
+    }
     void this.events.record({
       supplier: SUPPLIER,
       operation,
@@ -174,8 +189,10 @@ export class TripjackClient {
       durationMs: Date.now() - started,
       success,
       errorCode,
-      requestMeta: { path },
-      ...(errorMeta ? { responseMeta: JSON.parse(JSON.stringify(errorMeta)) as Prisma.InputJsonObject } : {}),
+      requestMeta: (trace ? { path, uat: trace.request } : { path }) as Prisma.InputJsonObject,
+      ...(errorMeta || trace
+        ? { responseMeta: JSON.parse(JSON.stringify({ ...errorMeta, ...(trace ? { uat: response ?? null } : {}) })) as Prisma.InputJsonObject }
+        : {}),
     });
   }
 }

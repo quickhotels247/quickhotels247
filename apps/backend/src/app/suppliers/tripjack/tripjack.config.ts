@@ -20,6 +20,9 @@ export interface TripjackConfig {
   searchMaxHotels: number;
   // Static content older than this is pulled again.
   contentMaxAgeMs: number;
+  // UAT certification: keep every call's full request and response in
+  // supplier_events (TRIPJACK_UAT_LOG=true). Must stay off in production.
+  uatLog: boolean;
 }
 
 // UAT hosts from TripJack's v3 docs (docs/tripjack/README.md). Production is
@@ -39,4 +42,5 @@ export const tripjackConfig = registerAs("tripjack", (): TripjackConfig => ({
   currency: "INR",
   searchMaxHotels: Number(process.env.TRIPJACK_SEARCH_MAX_HOTELS ?? 300),
   contentMaxAgeMs: 7 * 24 * 60 * 60 * 1000,
+  uatLog: process.env.TRIPJACK_UAT_LOG === "true",
 }));

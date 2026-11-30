@@ -30,3 +30,6 @@ apps/backend/src/generated/
 .open-next/
 .wrangler/
 .dev.vars
+
+# TripJack UAT certification logs (guest names, PAN): send to TripJack, never commit.
+docs/tripjack/uat/

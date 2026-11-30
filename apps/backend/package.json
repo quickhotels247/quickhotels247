@@ -16,6 +16,7 @@
     "db:studio": "prisma studio",
     "tripjack:check": "node --env-file-if-exists=.env scripts/tripjack-check.mjs",
     "tripjack:trace": "node --env-file-if-exists=.env scripts/tripjack-review-trace.mjs",
+    "tripjack:uat-export": "node --env-file-if-exists=.env scripts/tripjack-uat-export.mjs",
     "tripjack:sync-regions": "nest build && node --env-file-if-exists=.env dist/cli/tripjack-sync-regions.js"
   },
   "devDependencies": {
