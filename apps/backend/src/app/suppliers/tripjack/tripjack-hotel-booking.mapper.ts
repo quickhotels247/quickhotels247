@@ -6,23 +6,32 @@ export interface TripjackGstInfo {
   registeredName: string;
 }
 
-// Our guests as TripJack's hotel Book request (instant booking, v3). PAN goes
-// only with the guest it belongs to (we ask the main guest of each room):
-// TripJack checks each PAN against that guest's name (error 1092).
+// Our guests as TripJack's hotel Book request (instant booking, v3). When a
+// PAN is given, TripJack wants one on every guest, children included, or it
+// refuses the booking with 1092 "Please, enter valid PAN number". It accepts
+// the lead's PAN on everyone: a guest without their own gets their room's
+// main guest's PAN, else the booking's first one.
 export function toTripjackHotelBook(bookingId: string, amount: number, guests: SupplierHotelGuests, gstInfo: TripjackGstInfo | null = null) {
+  const firstPan = guests.rooms.flatMap((room) => room.guests).find((guest) => guest.pan)?.pan;
   return {
     bookingId,
     type: "HOTEL",
-    roomTravellerInfo: guests.rooms.map((room) => ({
-      travellerInfo: room.guests.map((guest) => ({
-        ti: guest.title,
-        pt: guest.child ? "CHILD" : "ADULT",
-        fN: guest.firstName,
-        lN: guest.lastName,
-        ...(guest.pan ? { pan: guest.pan } : {}),
-        ...(guest.passportNumber ? { pNum: guest.passportNumber } : {}),
-      })),
-    })),
+    roomTravellerInfo: guests.rooms.map((room) => {
+      const roomPan = room.guests.find((guest) => guest.pan)?.pan ?? firstPan;
+      return {
+        travellerInfo: room.guests.map((guest) => {
+          const pan = guest.pan ?? roomPan;
+          return {
+            ti: guest.title,
+            pt: guest.child ? "CHILD" : "ADULT",
+            fN: guest.firstName,
+            lN: guest.lastName,
+            ...(pan ? { pan } : {}),
+            ...(guest.passportNumber ? { pNum: guest.passportNumber } : {}),
+          };
+        }),
+      };
+    }),
     deliveryInfo: {
       emails: [guests.contact.email],
       contacts: [guests.contact.phone.replace(/\s+/g, "")],
